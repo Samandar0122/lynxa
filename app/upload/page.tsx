@@ -1,230 +1,259 @@
-"use client";
+"use client"; // Enables client-side features (required for camera access)
 
-// React hooks
-import { useEffect, useState } from "react";
-import PostCard from "@/components/PostCard";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 
-export default function Upload() {
-  // ================================
-  // STATE
-  // ================================
+export default function UploadPage() {
 
-  // Form state (title & description)
-  const [title, setTitle] = useState("");
-  const [desc, setDesc] = useState("");
+  // Reference to the video element (camera stream)
+  const videoRef = useRef<HTMLVideoElement | null>(null);
 
-  // Selected file (image)
-  const [file, setFile] = useState<File | null>(null);
+  // Stores camera error message (if permission denied)
+  const [cameraError, setCameraError] = useState("");
 
-  // Edit mode (null = new post)
-  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  // Current mode (Photo / Short / Video / Live)
+  const [mode, setMode] = useState("Short");
 
-  
+  // Selected media URL (image or video preview)
+  const [media, setMedia] = useState<string | null>(null);
 
-  // Feedback input per post
-  const [feedbackInputs, setFeedbackInputs] = useState<{ [key: number]: string }>({}); 
+  // Type of selected media
+  const [mediaType, setMediaType] = useState<"image" | "video" | null>(null);
 
-  // Posts data
-  const [posts, setPosts] = useState<
-    {
-      title: string;
-      desc: string;
-      image: string | null;
-      feedbacks: string[];
-      likes: number;
-      liked: boolean; 
-    }[]
-  >([]);
+  // Active CSS filter
+  const [filter, setFilter] = useState("none");
 
-  // ================================
-  // LOCAL STORAGE
-  // ================================
+  // Selected music file name
+  const [musicName, setMusicName] = useState<string | null>(null);
+  const router = useRouter();
 
-  // Load posts on page load
+
+  // Start camera when page loads
   useEffect(() => {
-    const saved = localStorage.getItem("techflow-posts");
-    if (saved) {
-      setPosts(JSON.parse(saved));
-    }
+    const startCamera = async () => {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: "environment" }, // Use back camera
+          audio: true,
+        });
+
+        if (videoRef.current) {
+          videoRef.current.srcObject = stream;
+        }
+      } catch {
+        setCameraError("Camera permission needed");
+      }
+    };
+
+    startCamera();
   }, []);
 
-  // Save posts when they change
-  useEffect(() => {
-    localStorage.setItem("techflow-posts", JSON.stringify(posts));
-  }, [posts]);
-
-  // ================================
-  // FUNCTIONS
-  // ================================
-
-  // Create or update a post
-  const handlePost = () => {
-    if (!title.trim() || !desc.trim() || !file) {
-      alert("All fields are required, including media");
-      return;
-   }
-
-    const imageUrl = file ? URL.createObjectURL(file) : null;
-
-    // Edit existing post
-    if (editingIndex !== null) {
-      const updated = [...posts];
-
-      updated[editingIndex] = {
-        ...updated[editingIndex],
-        title,
-        desc,
-        image: imageUrl || updated[editingIndex].image,
-      };
-
-      setPosts(updated);
-      setEditingIndex(null);
-    } else {
-      // Create new post
-      setPosts([
-        ...posts,
-        {
-          title,
-          desc,
-          image: imageUrl,
-          feedbacks: [],
-          likes: 0,
-          liked: false,
-        },
-      ]);
-    }
-
-    // Reset form
-    setTitle("");
-    setDesc("");
-    setFile(null);
-  };
-
-  // Delete a post
-  const handleDelete = (index: number) => {
-    setPosts(posts.filter((_, i) => i !== index));
-  };
-
-  // Start editing a post
-  const handleEdit = (index: number) => {
-    const post = posts[index];
-    setTitle(post.title);
-    setDesc(post.desc);
-    setEditingIndex(index);
-  };
-
-  // Add like to a post
-  const handleLike = (index: number) => {
-    const updated = [...posts];
-
-    if (updated[index].liked) {
-      updated[index].liked = false;
-      updated[index].likes -= 1;
-    } else {
-      updated[index].liked = true;
-      updated[index].likes += 1;
-    }
-
-    setPosts(updated);
-  };
-
-  // Add feedback to a post
-  const addFeedback = (index: number) => {
-    const text = feedbackInputs[index]?.trim();
-    if (!text) return;
-
-    const updated = [...posts];
-    updated[index].feedbacks.push(text);
-
-    setPosts(updated);
-
-    setFeedbackInputs({
-      ...feedbackInputs,
-      [index]: "",
-    });
-  };
-
-  // ================================
-  // UI
-  // ================================
 
   return (
-    // Page container
-    <div className="min-h-screen bg-gradient-to-b from-black via-zinc-900 to-black flex justify-center py-10 px-4 text-white">
-      {/* Upload card */}
-      <div className="w-full max-w-md bg-zinc-900/60 backdrop-blur-md p-8 rounded-2xl border border-zinc-800">
+    <main className="relative min-h-screen overflow-hidden bg-black text-white">
 
-        {/* Title */}
-        <h1 className="text-4xl font-bold text-center text-purple-500">
-          Upload Your Project
-        </h1>
+      {/* Hidden input for selecting image/video from gallery */}
+      <input
+        type="file"
+        accept="image/*,video/*"
+        id="galleryUpload"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
 
-        {/* Subtitle */}
-        <p className="mt-2 text-center text-zinc-400">
-          Share your engineering build with the world
-        </p>
+          const url = URL.createObjectURL(file);
 
-        {/* Title input */}
-        <input
-          type="text"
-          placeholder="Project title..."
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="mt-6 w-full px-4 py-2 rounded bg-zinc-800"
+          // Detect media type
+          if (file.type.startsWith("image")) {
+            setMediaType("image");
+          } else if (file.type.startsWith("video")) {
+            setMediaType("video");
+          }
+
+          setMedia(url); // Set preview
+        }}
+      />
+
+      {/* Hidden input for selecting audio */}
+      <input
+        type="file"
+        accept="audio/*"
+        id="musicUpload"
+        className="hidden"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+
+          setMusicName(file.name);
+        }}
+      />
+
+      {/* Live camera stream */}
+      <video
+        ref={videoRef}
+        autoPlay
+        playsInline
+        muted
+        className="absolute inset-0 h-full w-full object-cover"
+      />
+
+      {/* Display selected music */}
+      {musicName && (
+        <div className="absolute left-5 top-20 z-30 rounded-full bg-black/50 px-4 py-2 text-sm backdrop-blur">
+          🎵 {musicName}
+        </div>
+      )}
+
+      {/* Image preview */}
+      {media && mediaType === "image" && (
+        <img
+          src={media}
+          style={{ filter }}
+          className="absolute inset-0 h-full w-full object-cover z-10"
         />
+      )}
 
-        {/* Description input */}
-        <textarea
-          placeholder="Project description..."
-          value={desc}
-          onChange={(e) => setDesc(e.target.value)}
-          className="mt-4 w-full px-4 py-2 rounded bg-zinc-800 h-28"
+      {/* Video preview */}
+      {media && mediaType === "video" && (
+        <video
+          src={media}
+          autoPlay
+          loop
+          style={{ filter }}
+          className="absolute inset-0 h-full w-full object-cover z-10"
         />
+      )}
 
-        {/* File input */}
-        <input
-          type="file"
-          onChange={(e) => setFile(e.currentTarget.files?.[0] || null)}
-          className="mt-4"
-        />
-
-        {/* Image preview */}
-        {file && (
-          <img
-            src={URL.createObjectURL(file)}
-            alt="preview"
-            className="mt-4 w-full rounded-lg"
-          />
-        )}
-
-        {/* Submit button */}
+      {/* Remove selected media */}
+      {media && (
         <button
-          onClick={handlePost}
-          disabled={!title.trim() || !desc.trim() || !file}
-          className={`mt-6 w-full py-2 rounded ${
-            !title.trim() || !desc.trim() || !file
-              ? "bg-zinc-600 cursor-not-allowed"
-              : "bg-purple-600 hover:bg-purple-700"
-            }`}
-       >
-          Post Project
+          onClick={() => {
+            setMedia(null);
+            setMediaType(null);
+          }}
+          className="absolute left-5 top-20 z-30 flex h-11 w-11 items-center justify-center rounded-full bg-black/50 text-2xl backdrop-blur"
+        >
+          ×
         </button>
+      )}
 
-      {/* Posts list */}
-        {posts.map((post, index) => (
-          <PostCard
-            key={index}
-            post={post}
-            index={index}
-            handleDelete={handleDelete}
-            handleEdit={handleEdit}
-            addFeedback={addFeedback}
-            handleLike={handleLike}
-            feedbackInputs={feedbackInputs}
-            setFeedbackInputs={setFeedbackInputs}
-          />
-    ))}  
+      {/* Dark overlay for better UI contrast */}
+      <div className="absolute inset-0 bg-black/20" />
+
+      {/* Top navigation bar */}
+      <div className="absolute left-0 right-0 top-0 z-20 flex items-center justify-between p-5">
+
+        {/* Back button */}
+        <a href="/" className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-2xl backdrop-blur">
+          ×
+        </a>
+
+        {/* Music selector */}
+        <label
+          htmlFor="musicUpload"
+          className="rounded-full bg-black/45 px-5 py-3 text-sm backdrop-blur cursor-pointer"
+        >
+          🎵 {musicName ? "Selected" : "Audio"}
+        </label>
+
+        {/* Duration placeholder */}
+        <button className="flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-sm backdrop-blur">
+          15
+        </button>
       </div>
-    </div>
+
+      {/* Right-side tool panel */}
+      <div className="absolute right-4 top-1/3 z-20 flex flex-col gap-4 rounded-full bg-black/40 p-3 backdrop-blur">
+        <button>🔄</button> {/* Switch camera */}
+        <button>⏱</button> {/* Timer */}
+        <button>✨</button> {/* Filters */}
+        <button>1x</button> {/* Zoom */}
+        <button>🧑‍🤝‍🧑</button> {/* Dual camera */}
+      </div>
+
+      {/* Camera error message */}
+      {cameraError && (
+        <div className="absolute inset-0 z-30 flex items-center justify-center bg-black text-center">
+          <p className="text-zinc-400">{cameraError}</p>
+        </div>
+      )}
+
+      {/* Bottom control panel */}
+      <div className="absolute bottom-0 left-0 right-0 z-20 p-5">
+
+        {/* Main controls */}
+        <div className="mb-6 flex items-center justify-between">
+
+          {/* Open gallery */}
+          <label
+            htmlFor="galleryUpload"
+            className="flex flex-col items-center gap-2 cursor-pointer"
+          >
+            <div className="h-14 w-14 rounded-2xl bg-white/10 backdrop-blur" />
+            <span className="text-sm font-semibold">Gallery</span>
+          </label>
+
+          {/* Record or Next button */}
+          {media ? (
+            <button
+              onClick={() => router.push("/upload/edit")}
+              className="rounded-full bg-white px-8 py-4 font-bold text-black"
+         >
+              Next
+            </button>
+          ) : (
+            <button className="h-24 w-24 rounded-full border-4 border-white bg-red-500 shadow-[0_0_30px_rgba(255,255,255,0.35)]" />
+          )}
+
+          {/* Dual camera placeholder */}
+          <button className="flex flex-col items-center gap-2">
+            <div className="h-14 w-14 rounded-2xl bg-white/10 backdrop-blur" />
+            <span className="text-sm font-semibold">Dual</span>
+          </button>
+        </div>
+
+        {/* Filter selection bar */}
+        <div className="absolute bottom-55 left-0 right-0 z-30 flex gap-3 overflow-x-auto px-4">
+          {[
+            { name: "Normal", value: "none" },
+            { name: "Glow", value: "brightness(1.2)" },
+            { name: "Soft", value: "contrast(1.1) saturate(1.2)" },
+            { name: "Noir", value: "grayscale(1)" },
+            { name: "Warm", value: "sepia(0.5)" },
+            { name: "Cyber", value: "hue-rotate(180deg)" },
+          ].map((f) => (
+            <button
+              key={f.name}
+              onClick={() => setFilter(f.value)}
+              className={`px-4 py-2 rounded-full text-sm ${
+                filter === f.value
+                  ? "bg-white text-black"
+                  : "bg-white/10 text-white"
+              }`}
+            >
+              {f.name}
+            </button>
+          ))}
+        </div>
+
+        {/* Mode selector */}
+        <div className="mx-auto flex max-w-md items-center justify-center gap-6 rounded-full bg-black/55 px-5 py-3 text-sm font-semibold backdrop-blur">
+          {["Photo", "Short", "Video", "Live"].map((item) => (
+            <button
+              key={item}
+              onClick={() => setMode(item)}
+              className={
+                mode === item
+                  ? "rounded-full bg-white px-5 py-2 text-black"
+                  : "text-zinc-400"
+              }
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+      </div>
+    </main>
   );
 }

@@ -1,4 +1,3 @@
-// PostCard types
 type Post = {
   title: string;
   desc: string;
@@ -21,7 +20,6 @@ type Props = {
   >;
 };
 
-// PostCard component
 export default function PostCard({
   post,
   index,
@@ -33,16 +31,12 @@ export default function PostCard({
   setFeedbackInputs,
 }: Props) {
   return (
-    <div className="mt-6 bg-zinc-800 p-4 rounded-xl">
+    <div className="mt-6 overflow-hidden rounded-2xl bg-zinc-800 p-4 text-left">
       {/* Post title */}
-      <h2 className="text-lg font-bold text-purple-400">
-        {post.title}
-      </h2>
+      <h2 className="text-lg font-bold text-purple-400">{post.title}</h2>
 
       {/* Post description */}
-      <p className="mt-2 text-sm text-zinc-300">
-        {post.desc}
-      </p>
+      <p className="mt-2 text-sm text-zinc-300">{post.desc}</p>
 
       {/* Post image */}
       {post.image && (
@@ -53,9 +47,8 @@ export default function PostCard({
         />
       )}
 
-      {/* Feedback section (input + submit) */}
+      {/* Feedback section */}
       <div className="mt-4">
-        {/* Feedback input field */}
         <input
           type="text"
           placeholder="Give feedback..."
@@ -66,10 +59,9 @@ export default function PostCard({
               [index]: e.target.value,
             })
           }
-          className="w-full px-3 py-2 rounded bg-zinc-700"
+          className="w-full rounded bg-zinc-700 px-3 py-2 text-white"
         />
 
-        {/* Submit feedback button */}
         <button
           onClick={() => addFeedback(index)}
           className="mt-2 text-sm text-green-400 hover:text-green-300"
@@ -89,34 +81,32 @@ export default function PostCard({
         <p className="mt-2 text-xs text-zinc-500">No feedback yet</p>
       )}
 
-      {/* Like button */}
+      {/* Like section */}
       <div className="mt-4 flex items-center gap-2">
         <button
           onClick={() => handleLike(index)}
           className={`text-xl transition ${
-            post.liked ? "text-pink-500 scale-110" : "text-zinc-400"
-         }`}
-     >
+            post.liked ? "scale-110 text-pink-500" : "text-zinc-400"
+          }`}
+        >
           {post.liked ? "❤️" : "🤍"}
         </button>
 
-        <span className="text-sm text-zinc-400">
-          {post.likes}
-        </span>
+        <span className="text-sm text-zinc-400">{post.likes}</span>
       </div>
 
-      {/* Post actions (edit & delete) */}
+      {/* Post actions */}
       <div className="mt-4 flex justify-between">
         <button
           onClick={() => handleEdit(index)}
-          className="text-blue-400 text-sm"
+          className="text-sm text-blue-400 hover:text-blue-300"
         >
           Edit
         </button>
 
         <button
           onClick={() => handleDelete(index)}
-          className="text-red-400 text-sm"
+          className="text-sm text-red-400 transition hover:text-red-300"
         >
           Delete
         </button>
